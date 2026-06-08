@@ -14,40 +14,59 @@ import {
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 import { ErrorBoundary } from "react-error-boundary"
-import { ItemsService } from "../../client"
+import { type ItemPublic, ItemsService } from "../../client"
 import ActionsMenu from "../../components/Common/ActionsMenu"
 import Navbar from "../../components/Common/Navbar"
+import { matchesSearch } from "../../utils"
 
 export const Route = createFileRoute("/_layout/items")({
   component: Items,
 })
 
-function ItemsTableBody() {
+interface SearchableTableProps {
+  searchQuery: string
+}
+
+const itemMatchesSearch = (item: ItemPublic, searchQuery: string) =>
+  matchesSearch([item.id, item.title, item.description], searchQuery)
+
+function ItemsTableBody({ searchQuery }: SearchableTableProps) {
   const { data: items } = useSuspenseQuery({
     queryKey: ["items"],
     queryFn: () => ItemsService.readItems({}),
   })
+  const filteredItems = items.data.filter((item) =>
+    itemMatchesSearch(item, searchQuery),
+  )
 
   return (
     <Tbody>
-      {items.data.map((item) => (
-        <Tr key={item.id}>
-          <Td>{item.id}</Td>
-          <Td>{item.title}</Td>
-          <Td color={!item.description ? "ui.dim" : "inherit"}>
-            {item.description || "N/A"}
-          </Td>
-          <Td>
-            <ActionsMenu type={"Item"} value={item} />
+      {filteredItems.length > 0 ? (
+        filteredItems.map((item) => (
+          <Tr key={item.id}>
+            <Td>{item.id}</Td>
+            <Td>{item.title}</Td>
+            <Td color={!item.description ? "ui.dim" : "inherit"}>
+              {item.description || "N/A"}
+            </Td>
+            <Td>
+              <ActionsMenu type={"Item"} value={item} />
+            </Td>
+          </Tr>
+        ))
+      ) : (
+        <Tr>
+          <Td colSpan={4} color="ui.dim" textAlign="center">
+            No items found
           </Td>
         </Tr>
-      ))}
+      )}
     </Tbody>
   )
 }
-function ItemsTable() {
+function ItemsTable({ searchQuery }: SearchableTableProps) {
   return (
     <TableContainer>
       <Table size={{ base: "sm", md: "md" }}>
@@ -85,7 +104,7 @@ function ItemsTable() {
               </Tbody>
             }
           >
-            <ItemsTableBody />
+            <ItemsTableBody searchQuery={searchQuery} />
           </Suspense>
         </ErrorBoundary>
       </Table>
@@ -94,14 +113,21 @@ function ItemsTable() {
 }
 
 function Items() {
+  const [searchQuery, setSearchQuery] = useState("")
+
   return (
     <Container maxW="full">
       <Heading size="lg" textAlign={{ base: "center", md: "left" }} pt={12}>
         Items Management
       </Heading>
 
-      <Navbar type={"Item"} />
-      <ItemsTable />
+      <Navbar
+        type={"Item"}
+        searchPlaceholder="Search items"
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
+      <ItemsTable searchQuery={searchQuery} />
     </Container>
   )
 }

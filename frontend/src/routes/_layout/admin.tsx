@@ -16,16 +16,33 @@ import {
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 import { type UserPublic, UsersService } from "../../client"
 import ActionsMenu from "../../components/Common/ActionsMenu"
 import Navbar from "../../components/Common/Navbar"
+import { matchesSearch } from "../../utils"
 
 export const Route = createFileRoute("/_layout/admin")({
   component: Admin,
 })
 
-const MembersTableBody = () => {
+interface SearchableTableProps {
+  searchQuery: string
+}
+
+const userMatchesSearch = (user: UserPublic, searchQuery: string) =>
+  matchesSearch(
+    [
+      user.id,
+      user.full_name,
+      user.email,
+      user.is_superuser ? "superuser" : "user",
+      user.is_active ? "active" : "inactive",
+    ],
+    searchQuery,
+  )
+
+const MembersTableBody = ({ searchQuery }: SearchableTableProps) => {
   const queryClient = useQueryClient()
   const currentUser = queryClient.getQueryData<UserPublic>(["currentUser"])
 
@@ -33,42 +50,53 @@ const MembersTableBody = () => {
     queryKey: ["users"],
     queryFn: () => UsersService.readUsers({}),
   })
+  const filteredUsers = users.data.filter((user) =>
+    userMatchesSearch(user, searchQuery),
+  )
 
   return (
     <Tbody>
-      {users.data.map((user) => (
-        <Tr key={user.id}>
-          <Td color={!user.full_name ? "ui.dim" : "inherit"}>
-            {user.full_name || "N/A"}
-            {currentUser?.id === user.id && (
-              <Badge ml="1" colorScheme="teal">
-                You
-              </Badge>
-            )}
-          </Td>
-          <Td>{user.email}</Td>
-          <Td>{user.is_superuser ? "Superuser" : "User"}</Td>
-          <Td>
-            <Flex gap={2}>
-              <Box
-                w="2"
-                h="2"
-                borderRadius="50%"
-                bg={user.is_active ? "ui.success" : "ui.danger"}
-                alignSelf="center"
+      {filteredUsers.length > 0 ? (
+        filteredUsers.map((user) => (
+          <Tr key={user.id}>
+            <Td color={!user.full_name ? "ui.dim" : "inherit"}>
+              {user.full_name || "N/A"}
+              {currentUser?.id === user.id && (
+                <Badge ml="1" colorScheme="teal">
+                  You
+                </Badge>
+              )}
+            </Td>
+            <Td>{user.email}</Td>
+            <Td>{user.is_superuser ? "Superuser" : "User"}</Td>
+            <Td>
+              <Flex gap={2}>
+                <Box
+                  w="2"
+                  h="2"
+                  borderRadius="50%"
+                  bg={user.is_active ? "ui.success" : "ui.danger"}
+                  alignSelf="center"
+                />
+                {user.is_active ? "Active" : "Inactive"}
+              </Flex>
+            </Td>
+            <Td>
+              <ActionsMenu
+                type="User"
+                value={user}
+                disabled={currentUser?.id === user.id ? true : false}
               />
-              {user.is_active ? "Active" : "Inactive"}
-            </Flex>
-          </Td>
-          <Td>
-            <ActionsMenu
-              type="User"
-              value={user}
-              disabled={currentUser?.id === user.id ? true : false}
-            />
+            </Td>
+          </Tr>
+        ))
+      ) : (
+        <Tr>
+          <Td colSpan={5} color="ui.dim" textAlign="center">
+            No users found
           </Td>
         </Tr>
-      ))}
+      )}
     </Tbody>
   )
 }
@@ -88,12 +116,19 @@ const MembersBodySkeleton = () => {
 }
 
 function Admin() {
+  const [searchQuery, setSearchQuery] = useState("")
+
   return (
     <Container maxW="full">
       <Heading size="lg" textAlign={{ base: "center", md: "left" }} pt={12}>
         User Management
       </Heading>
-      <Navbar type={"User"} />
+      <Navbar
+        type={"User"}
+        searchPlaceholder="Search users"
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
       <TableContainer>
         <Table fontSize="md" size={{ base: "sm", md: "md" }}>
           <Thead>
@@ -106,7 +141,7 @@ function Admin() {
             </Tr>
           </Thead>
           <Suspense fallback={<MembersBodySkeleton />}>
-            <MembersTableBody />
+            <MembersTableBody searchQuery={searchQuery} />
           </Suspense>
         </Table>
       </TableContainer>

@@ -1,28 +1,54 @@
-import { Button, Flex, Icon, useDisclosure } from "@chakra-ui/react"
-import { FaPlus } from "react-icons/fa"
+import {
+  Button,
+  Flex,
+  Icon,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  useDisclosure,
+} from "@chakra-ui/react"
+import { FaPlus, FaSearch } from "react-icons/fa"
 
 import AddUser from "../Admin/AddUser"
 import AddItem from "../Items/AddItem"
 
 interface NavbarProps {
   type: string
+  searchPlaceholder?: string
+  searchValue?: string
+  onSearchChange?: (value: string) => void
 }
 
-const Navbar = ({ type }: NavbarProps) => {
+const Navbar = ({
+  type,
+  searchPlaceholder,
+  searchValue = "",
+  onSearchChange,
+}: NavbarProps) => {
   const addUserModal = useDisclosure()
   const addItemModal = useDisclosure()
 
   return (
     <>
-      <Flex py={8} gap={4}>
-        {/* TODO: Complete search functionality */}
-        {/* <InputGroup w={{ base: '100%', md: 'auto' }}>
-                    <InputLeftElement pointerEvents='none'>
-                        <Icon as={FaSearch} color='ui.dim' />
-                    </InputLeftElement>
-                    <Input type='text' placeholder='Search' fontSize={{ base: 'sm', md: 'inherit' }} borderRadius='8px' />
-                </InputGroup> */}
+      <Flex py={8} gap={4} direction={{ base: "column", md: "row" }}>
+        {onSearchChange && (
+          <InputGroup w={{ base: "100%", md: "320px" }}>
+            <InputLeftElement pointerEvents="none">
+              <Icon as={FaSearch} color="ui.dim" />
+            </InputLeftElement>
+            <Input
+              aria-label={searchPlaceholder ?? `Search ${type.toLowerCase()}s`}
+              borderRadius="8px"
+              fontSize={{ base: "sm", md: "inherit" }}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder={searchPlaceholder ?? "Search"}
+              type="search"
+              value={searchValue}
+            />
+          </InputGroup>
+        )}
         <Button
+          alignSelf={{ base: "stretch", md: "auto" }}
           variant="primary"
           gap={1}
           fontSize={{ base: "sm", md: "inherit" }}
